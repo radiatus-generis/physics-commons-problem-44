@@ -1,6 +1,6 @@
-# Problem 44 (`rydberg-robust-cz`): L2 Solution (`T = 14.319375`, Score `30.0`)
+# Problem 44 (`rydberg-robust-cz`): L2 Solution (`T = 14.31876625`, Score `30.0`)
 
-**Result.** 512-segment piecewise-constant global drive pulse (`scale = 2^50 = 1125899906842624`) achieving **L2** (`duration_exact = 15744319314985/1099511627776 = 14.319375`, `score = 30.0`, `valid = true`, `level = "A"`), matching the published numerical incumbent (`14.32 ± 0.005`) from Fromonteil et al., *PRX Quantum* **4**, 020336 (2023).
+**Result.** 2048-segment piecewise-constant global drive pulse (`scale = 2^50 = 1125899906842624`) achieving **L2** (`duration_exact = 7871824993641/549755813888 ≈ 14.31876625`, `score = 30.0`, `valid = true`, `level = "A"`), matching the published numerical incumbent (`14.32 ± 0.005`) from Fromonteil et al., *PRX Quantum* **4**, 020336 (2023).
 
 **Claim: partial result.** Passes all certified state, first-order amplitude-derivative, and gate-infidelity bounds for **L2**; does not reach L3/L4 (`< 14.315` / `<= 13.50`).
 
@@ -21,15 +21,15 @@
 
 ## Contents
 
-- `submission/pulse.json` — Certified 512-segment `L2` pulse (`sha256: bbec01efc38dc5eb5dc1935573d1e0473d7baa79e4db80db97dda66fbbc1c59e`).
+- `submission/pulse.json` — Certified 2048-segment `L2` pulse (`sha256: 7622f3788ca5c3e183f0878768f86739c9ffef7a8ccf8d1da8c505828656e1b4`).
 - `optimize_p44.py` — Vectorized closed-form analytical adjoint optimizer and rational exporter.
 
 ## Official Checker Verdict (`tests/check.py`)
 
-Verified with `python3 task_pkg/tasks/rydberg-robust-cz/tests/check.py submission/pulse.json`:
+Verified with `python3 tests/check.py submission/pulse.json`:
 
 ```json
-{"derivative_norm_upper": 9.12507005320479e-14, "duration_exact": "15744319314985/1099511627776", "elapsed_seconds": 7.688301, "enclosure_width": 8.939241139699287e-57, "infidelity_upper": 2.486096043620306e-26, "level": "A", "message": "interval-certified at both resolutions; using built-in records (table not present)", "milestone": "L2", "records_version": "f005d689ee90", "score": 30.0, "segments": 512, "state_error2_upper": 4.1280488881755466e-26, "substeps": [512, 1024], "valid": true}
+{"derivative_norm_upper": 2.9980987626125393e-13, "duration_exact": "7871824993641/549755813888", "elapsed_seconds": 87.321489, "enclosure_width": 3.586878594997692e-56, "infidelity_upper": 5.870339969472878e-30, "level": "A", "message": "interval-certified at both resolutions; using built-in records (table not present)", "milestone": "L2", "records_version": "f005d689ee90", "score": 30.0, "segments": 2048, "state_error2_upper": 1.5668303947168664e-29, "substeps": [2048, 4096], "valid": true}
 ```
 
 ## Sources & Tools

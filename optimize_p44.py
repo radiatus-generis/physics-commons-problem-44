@@ -236,25 +236,30 @@ def run_check(pulse_path, check_script="task_pkg/tasks/rydberg-robust-cz/tests/c
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def solve_fixed_T(T, phis_init, maxiter=1000, gtol=1e-12):
+def solve_fixed_T(T, phis_init, maxiter=1000, gtol=1e-12, method="BFGS"):
     def obj(p):
         loss, _, g, _ = eval_loss_and_grad(T, p, w_T=0.0, need_T_grad=False)
         return loss, g
+
+    opts = {"maxiter": maxiter, "gtol": gtol}
+    if method.upper() == "L-BFGS-B":
+        opts["ftol"] = 0.0
+        opts["maxcor"] = 40
 
     res = minimize(
         obj,
         phis_init,
         jac=True,
-        method="BFGS",
-        options={"maxiter": maxiter, "gtol": gtol},
+        method=method,
+        options=opts,
     )
     _, _, _, metrics = eval_loss_and_grad(T, res.x, w_T=0.0, need_T_grad=False)
     return res.x, metrics
 
 
-def downward_continuation(T_start, phis_init, tol_err=1e-20, dt_start=0.25, step_min=0.005):
-    log(f"downward_continuation start T_start={T_start:.12f} init_phis_sha256={sha_phis(phis_init)} dt_start={dt_start} step_min={step_min}")
-    phis_cur, metrics = solve_fixed_T(T_start, phis_init, maxiter=1500, gtol=1e-12)
+def downward_continuation(T_start, phis_init, tol_err=1e-20, dt_start=0.25, step_min=0.005, method="BFGS", maxiter=800, gtol=1e-12):
+    log(f"downward_continuation start T_start={T_start:.12f} init_phis_sha256={sha_phis(phis_init)} dt_start={dt_start} step_min={step_min} method={method} tol_err={tol_err:.1e}")
+    phis_cur, metrics = solve_fixed_T(T_start, phis_init, maxiter=max(1500, maxiter), gtol=gtol, method=method)
     max_err = max(metrics)
     log_step("initial_solve", float(T_start), phis_cur, metrics, tol_err, checkpoint=max_err < tol_err)
     if max_err >= tol_err:
@@ -267,7 +272,7 @@ def downward_continuation(T_start, phis_init, tol_err=1e-20, dt_start=0.25, step
         if T_try <= 7.6:
             dt_step *= 0.5
             continue
-        phis_try, m_try = solve_fixed_T(T_try, phis_cur, maxiter=800, gtol=1e-12)
+        phis_try, m_try = solve_fixed_T(T_try, phis_cur, maxiter=maxiter, gtol=gtol, method=method)
         log_step("try", float(T_try), phis_try, m_try, tol_err, dt_step=dt_step)
         if max(m_try) < tol_err:
             log_step("accept", float(T_try), phis_try, m_try, tol_err, dt_step=dt_step, checkpoint=True)
@@ -361,7 +366,7 @@ def run_search(n_seg=64, seeds=16, T_start=15.2, out_path="submission/pulse.json
     return None, None
 
 
-def run_refine(warm_start_path, n_seg=128, out_path="submission/pulse.json", dt_start=0.25, step_min=0.005):
+def run_refine(warm_start_path, n_seg=128, out_path="submission/pulse.json", dt_start=0.25, step_min=0.005, tol_err=1e-20, method="BFGS", maxiter=800, gtol=1e-12):
     global STAGE
     STAGE = f"refine_n{n_seg}"
     log(f"warm_start_file={warm_start_path} sha256={sha_file(warm_start_path)}")
@@ -377,7 +382,7 @@ def run_refine(warm_start_path, n_seg=128, out_path="submission/pulse.json", dt_
         x_new = (np.arange(n_seg) + 0.5) / n_seg
         phis_init = np.interp(x_new, x_old, unwrapped)
 
-    T_opt, phis_opt, metrics = downward_continuation(T0, phis_init, tol_err=1e-20, dt_start=dt_start, step_min=step_min)
+    T_opt, phis_opt, metrics = downward_continuation(T0, phis_init, tol_err=tol_err, dt_start=dt_start, step_min=step_min, method=method, maxiter=maxiter, gtol=gtol)
     if T_opt is not None and T_opt <= T0:
         tmp_path = out_path + ".cand.json"
         export_pulse(T_opt, phis_opt, tmp_path)
@@ -405,6 +410,10 @@ def main():
     parser.add_argument("--step-min", type=float, default=0.005, help="minimum downward_continuation step")
     parser.add_argument("--log", type=str, default=None, help="append provenance log here")
     parser.add_argument("--ckpt-dir", type=str, default=None, help="dir for intermediate pulse checkpoints")
+    parser.add_argument("--method", type=str, default="BFGS", help="optimizer method (BFGS or L-BFGS-B)")
+    parser.add_argument("--tol-err", type=float, default=1e-20, help="acceptance error threshold")
+    parser.add_argument("--maxiter", type=int, default=800, help="max iterations per T step")
+    parser.add_argument("--gtol", type=float, default=1e-12, help="gradient norm tolerance")
     parser.add_argument("--grad-check", action="store_true")
     args = parser.parse_args()
     global LOG_PATH, CKPT_DIR
@@ -418,7 +427,7 @@ def main():
         return
 
     if args.warm_start:
-        run_refine(args.warm_start, n_seg=args.n_seg, out_path=args.out, dt_start=args.step, step_min=args.step_min)
+        run_refine(args.warm_start, n_seg=args.n_seg, out_path=args.out, dt_start=args.step, step_min=args.step_min, tol_err=args.tol_err, method=args.method, maxiter=args.maxiter, gtol=args.gtol)
     else:
         run_search(n_seg=args.n_seg, seeds=args.seeds, T_start=args.T_start, out_path=args.out, dt_start=args.step, step_min=args.step_min)
 
